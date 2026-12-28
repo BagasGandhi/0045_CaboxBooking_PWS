@@ -1,0 +1,6 @@
+{
+  "name": "cabox-vercel-gateway",
+  "version": "1.0.0",
+  "private": true,
+  "description": "API Gateway & Vercel Middleware untuk Cabox Booking (PWS UCP 2)"
+}
