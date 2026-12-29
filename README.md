@@ -1,71 +1,89 @@
-# PWS_CaboxBooking — Cabox Booking RESTful API (UCP 2 Web Service)
+# 0045_CaboxBooking_PWS — Cabox Booking RESTful API
 
-Adaptasi dan pengembangan lanjutan dari project PAM `0045_API_CaboxBooking` untuk memenuhi seluruh kriteria rubrik **UCP 2 Pengembangan Web Service (TI30304 / CPL05)**.
+Backend RESTful API untuk aplikasi **Cabox Booking** (reservasi dan manajemen studio photobox), Project Akhir mata kuliah **Pengembangan Web Service (PWS)** yang diadaptasi dari project Pengembangan Aplikasi Mobile (`0045_API_CaboxBooking`).
 
-## Tech Stack
-- **Runtime & Framework:** Node.js, Express 4
-- **Database & ORM:** PostgreSQL + Prisma 6 (migration & seed)
-- **Arsitektur:** Layered Architecture (`routes → middlewares → controllers → services → repositories`)
-- **Validasi & Error Handling:** Zod + custom `AppError` + global error handler + response envelope standar (`{ success, message, data/errors }`)
-- **Keamanan:** `bcrypt`, JWT (Access & Refresh token + SHA-256 hash + rotation + revocation), RBAC (`Admin` & `Customer`), `helmet`, `cors`, `express-rate-limit`
-- **API Gateway:** Vercel Middleware (`gateway/middleware.js`) + proxy (`gateway/api/proxy.js`)
-- **Testing:** Jest + Supertest (unit & integration test + coverage)
-- **Deployment:** Tailscale + VPS + PM2 (`deploy/ecosystem.config.js`) + Nginx (`deploy/nginx.conf`)
+## Fitur & Progress
+- **Authentication & Authorization:** Register, Login, Refresh Token (SHA-256 hash + rotasi), Logout (revoke token), `bcrypt`, JWT Bearer Auth, dan RBAC (`Admin` & `Customer`).
+- **5 Entitas Berelasi:** `users`, `pakets`, `jadwals`, `bookings`, `pembayarans`.
+- **5 Fitur CRUDS Lengkap (Create, Read, Update, Delete, Search):**
+  - `/api/users` — Manajemen pengguna (Admin)
+  - `/api/pakets` — Paket photobox + upload foto (Multer)
+  - `/api/jadwals` — Slot jadwal & validasi anti bentrok
+  - `/api/bookings` — Pemesanan sesi dengan transaksi atomik & anti *double booking*
+  - `/api/pembayarans` — Unggah bukti bayar (Multer) & verifikasi Admin
+- **Dokumentasi Swagger / OpenAPI:** Tersedia di `/api-docs` dan `/api-docs.json`.
+- **Keamanan & Arsitektur:** Layered Architecture (`routes → middlewares → controllers → services → repositories`), validasi Zod, `helmet`, `cors`, `express-rate-limit`, custom `AppError`, global error handler.
+- **Testing:** Jest + Supertest (8 test suite, unit & integration test).
 
-## Perbandingan dengan Repo PAM (`0045_API_CaboxBooking`)
-| Area | PAM | PWS (Repo Ini) |
-|---|---|---|
-| Database | MySQL + Sequelize (`db:sync`) | **PostgreSQL + Prisma** (`prisma migrate` + `seed.js`) |
-| Arsitektur | Logic & query di Controller | **Layered:** `routes → middlewares → controllers → services → repositories` |
-| Validasi | Helper manual per controller | **Zod schema middleware** terpusat |
-| Response & Error | Beragam `{ message, data }` | **Envelope konsisten** `{ success, message, data/errors }` + `AppError` |
-| Security tambahan | Auth/JWT/RBAC | + `helmet`, `cors`, `express-rate-limit`, **Vercel API Gateway** |
-| Testing | Belum ada | **Jest + Supertest** (unit & integration) |
-| Deployment | Localhost/XAMPP | **PM2, Nginx, Tailscale guide, Vercel Gateway** |
-| Docs | README singkat | **Postman Collection** + README lengkap + Deployment Guide |
+---
 
-## Struktur Folder
-```text
-src/
-├── app.js            # Konfigurasi Express (terpisah dari server.js untuk testing)
-├── server.js         # Entrypoint HTTP server + graceful shutdown
-├── config/           # env.js, prisma.js
-├── constants/        # Role, status enum & mapping Prisma
-├── validators/       # Zod schemas
-├── middlewares/      # auth (JWT/RBAC), validate, rateLimit, upload, error
-├── routes/           # Definisi endpoint & wiring middleware
-├── controllers/      # Layer HTTP tipis
-├── services/         # Layer business logic
-├── repositories/     # Layer akses data Prisma
-└── utils/            # AppError, response, token, userResponse
-prisma/               # schema.prisma, migrations/, seed.js
-gateway/              # Vercel Middleware + serverless proxy
-tests/                # unit/ dan integration/ (Jest + Supertest)
-deploy/               # PM2 ecosystem.config.js, nginx.conf, DEPLOYMENT_GUIDE.md
-docs/                 # PWS_CaboxBooking.postman_collection.json
-```
+## 1. Menjalankan di Lokal
 
-## Menjalankan Secara Lokal
+### Prasyarat
+- Node.js v18+ (disarankan v20+)
+- PostgreSQL (lokal atau cloud seperti Supabase)
+
+### Langkah Menjalankan
 ```bash
-cp .env.example .env
-# Sesuaikan DATABASE_URL PostgreSQL & JWT secrets di .env
+# 1. Clone repository
+git clone https://github.com/BagasGandhi/0045_CaboxBooking_PWS.git
+cd 0045_CaboxBooking_PWS
+
+# 2. Install dependency
 npm install
+
+# 3. Salin file environment dan sesuaikan isinya
+cp .env.example .env
+# Isi DATABASE_URL PostgreSQL, JWT_ACCESS_SECRET, JWT_REFRESH_SECRET, dan ADMIN_*
+
+# 4. Generate Prisma Client, jalankan migrasi, dan seed data awal
 npx prisma generate
-npx prisma migrate deploy
+npm run prisma:migrate
 npm run prisma:seed
+
+# 5. Jalankan server development
 npm run dev
 ```
 
-Cek server: `GET http://localhost:3000/health`
+Verifikasi server berjalan:
+- Root info: `GET http://localhost:3000/`
+- Health check: `GET http://localhost:3000/health`
+- Swagger UI: `http://localhost:3000/api-docs`
 
-## Menjalankan Pengujian
+---
+
+## 2. Pengujian melalui Swagger UI
+
+1. Buka **`http://localhost:3000/api-docs`** (atau **`https://<url-vercel-kamu>/api-docs`** untuk versi online).
+2. Buka grup **Auth** → **`POST /api/auth/login`** → klik **Try it out** → masukkan email & password Admin (sesuai `.env`) atau akun Customer hasil register → klik **Execute**.
+3. Salin nilai `data.access_token` dari response JSON.
+4. Klik tombol **Authorize** (ikon gembok di kanan atas Swagger UI) → tempel token tersebut (tanpa mengetik kata `Bearer`) → klik **Authorize** → **Close**.
+5. Sekarang seluruh protected endpoint (`/api/profile`, `/api/users`, `/api/pakets`, `/api/jadwals`, `/api/bookings`, `/api/pembayarans`) dapat langsung diuji dari Swagger UI.
+
+---
+
+## 3. Requirement
+
+### Functional Requirements
+- Register, login, JWT access token, dan refresh token.
+- Role-Based Access Control (RBAC): `Admin` dan `Customer`.
+- Minimal 4 entitas saling berelasi (**5 entitas:** `users`, `pakets`, `jadwals`, `bookings`, `pembayarans`).
+- Minimal 5 fitur dengan **CRUDS** lengkap (Create, Read, Update, Delete, Search).
+- RESTful API dengan response JSON envelope standar (`{ success, message, data/errors }`).
+- Upload & akses file gambar via backend menggunakan Multer (opsional).
+
+### Technical Requirements
+- **Backend:** Node.js & Express.js
+- **Database:** PostgreSQL (lokal / Supabase)
+- **ORM:** Prisma 6 (migration & seed)
+- **Security:** JWT, `bcrypt`, RBAC middleware, `helmet`, `cors`, `express-rate-limit`
+- **Validation & Error Handling:** Zod schema validation + custom `AppError` + global error handler
+- **Architecture:** `routes`, `middlewares`, `controllers`, `services`, `repositories`
+- **API Docs:** Swagger / OpenAPI 3.0 di `/api-docs` & Postman Collection di `docs/`
+- **Deployment:** Vercel (root `vercel.json` + `api/index.js` untuk backend langsung)
+
+### Pengujian Otomatis
 ```bash
-npm test                 # Semua unit & integration test
-npm run test:unit        # Hanya unit test
-npm run test:integration # Hanya integration test
-npm run test:coverage    # Test + laporan coverage
+npm test                 # Jalankan semua test (Jest + Supertest)
+npm run test:coverage    # Jalankan test dengan laporan coverage
 ```
-
-## Dokumentasi API & Deployment
-- Postman Collection: [`docs/PWS_CaboxBooking.postman_collection.json`](./docs/PWS_CaboxBooking.postman_collection.json)
-- Panduan Tailscale + VPS + PM2 + Nginx + Vercel Gateway: [`deploy/DEPLOYMENT_GUIDE.md`](./deploy/DEPLOYMENT_GUIDE.md)

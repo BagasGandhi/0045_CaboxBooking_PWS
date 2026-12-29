@@ -1,6 +1,10 @@
 {
   "version": 2,
   "rewrites": [
+    { "source": "/", "destination": "/api/proxy" },
+    { "source": "/api-docs", "destination": "/api/proxy" },
+    { "source": "/api-docs/(.*)", "destination": "/api/proxy" },
+    { "source": "/api-docs.json", "destination": "/api/proxy" },
     { "source": "/api/(.*)", "destination": "/api/proxy" },
     { "source": "/api", "destination": "/api/proxy" },
     { "source": "/health", "destination": "/api/proxy" }
